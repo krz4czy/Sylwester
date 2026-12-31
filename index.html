@@ -103,6 +103,25 @@
     100% { opacity: 0; transform: scale(.92) skewX(-8deg); }
   }
 
+  /* ---------- nazwa techniki jak w bijatyce ---------- */
+  #movename {
+    position: absolute; left: 50%; top: 24.5%; z-index: 8; pointer-events: none;
+    transform: translateX(-50%) skewX(-12deg); opacity: 0; white-space: nowrap;
+    font-style: italic; font-size: clamp(19px, 5.2vw, 42px); line-height: 1;
+    padding: .34em .9em; color: #fff;
+    background: linear-gradient(90deg, rgba(224,30,90,.0), rgba(224,30,90,.92) 12%, rgba(255,122,60,.92) 88%, rgba(255,122,60,0));
+    text-shadow: 2px 2px 0 rgba(0,0,0,.65);
+    clip-path: polygon(4% 0, 100% 0, 96% 100%, 0 100%);
+  }
+  #movename.show { animation: moveIn .95s cubic-bezier(.16,1.4,.3,1) both; }
+  @keyframes moveIn {
+    0% { opacity: 0; transform: translateX(-38%) skewX(-12deg) scale(1.5); }
+    22% { opacity: 1; transform: translateX(-50%) skewX(-12deg) scale(1); }
+    78% { opacity: 1; }
+    100% { opacity: 0; transform: translateX(-56%) skewX(-12deg) scale(.96); }
+  }
+  @media (orientation: landscape) and (max-height: 560px) { #movename { top: 31%; } }
+
   /* ---------- wielkie cyfry ostatnich sekund ---------- */
   #bignum {
     position: absolute; inset: 0; z-index: 8; display: none;
@@ -214,6 +233,7 @@
 
   <div id="combo" class="left"><div class="hits"><b>2</b> HITS</div><div class="dmg">COMBO!</div></div>
   <div id="announce"></div>
+  <div id="movename"></div>
   <div id="bignum"></div>
 
   <div id="banner">
@@ -221,7 +241,7 @@
     <div class="year">2027!</div>
   </div>
 
-  <div id="hint">Stukaj w ekran, żeby dokładać ciosy — pierwsze stuknięcie włącza dźwięk walki. O północy 2026 pada na deski.</div>
+  <div id="hint">Stukaj w ekran: 2027 dokłada kijem, nunchaku i kopnięciami. Pierwsze stuknięcie włącza dźwięk.</div>
 
   <div id="controls">
     <button id="soundBtn" type="button" aria-pressed="true" title="Dźwięki CC0: Kenney, HaelDB, qubodup, rubberduck">🔊 Dźwięk</button>
@@ -242,6 +262,7 @@
   var elBig = document.getElementById("bignum");
   var elCombo = document.getElementById("combo");
   var elAnnounce = document.getElementById("announce");
+  var elMove = document.getElementById("movename");
   var elGhost26 = document.getElementById("ghost2026");
   var elGhost27 = document.getElementById("ghost2027");
   var elTrack26 = document.getElementById("track2026");
@@ -255,7 +276,8 @@
   var reduceMotion = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
   var W = 0, H = 0, DPR = 1, groundY = 0, scale = 1, portrait = false;
-  var stars = [], buildings = [];
+  var stars = [], buildings = [], cats = [];
+  var catExcite = 0.25; // jak bardzo trybuna kotów szaleje
 
   function resize() {
     DPR = Math.min(window.devicePixelRatio || 1, 2);
@@ -263,10 +285,10 @@
     cv.width = Math.round(W * DPR); cv.height = Math.round(H * DPR);
     ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
     portrait = H > W;
-    groundY = H * (portrait ? 0.80 : 0.855);
-    // rozmiar postaci: ograniczony szerokością (portrait) i wysokością (landscape)
-    scale = Math.min(W / (portrait ? 820 : 980), H / (portrait ? 780 : 560));
-    scale = Math.max(0.42, Math.min(scale, 1.35));
+    groundY = H * (portrait ? 0.745 : 0.84);
+    // postaci wyraźnie większe, żeby ciosy i sprzęt było widać z daleka
+    scale = Math.min(W / (portrait ? 680 : 900), H / (portrait ? 700 : 500));
+    scale = Math.max(0.45, Math.min(scale, 1.5));
     makeSky();
   }
   function makeSky() {
@@ -284,6 +306,24 @@
         if (Math.random() < 0.42) wins.push({ cx: c, ry: r, warm: Math.random() < 0.8, p: Math.random() * 6.28 });
       buildings.push({ x: x, w: bw, h: bh, wins: wins, cols: cols, rows: rows });
       x += bw + 3 + Math.random() * 10;
+    }
+    makeCats();
+  }
+  var CAT_COLORS = ["#f59b3c","#e8e3d8","#8b93a7","#3a3f52","#c96f4a","#f2d5a0","#b8b0c8","#6e5648","#ffffff","#d98cb3"];
+  function makeCats() {
+    cats = [];
+    var rows = portrait ? 4 : 3;
+    var spacing = portrait ? 47 : 62;
+    for (var row = 0; row < rows; row++) {
+      var off = (row % 2) * spacing * 0.5;
+      for (var cx = spacing * 0.55 + off; cx < W - 8; cx += spacing) {
+        if (row === rows - 1 && Math.abs(cx - W / 2) < spacing * 1.2) continue; // miejsce honoru: boss
+        cats.push({ x: cx + rnd(-5, 5), row: row, rows: rows,
+                    col: pick(CAT_COLORS), belly: Math.random() < 0.55,
+                    tabby: Math.random() < 0.45, patch: Math.random() < 0.3,
+                    phase: Math.random() * 6.28, paw: Math.random() < 0.55 ? (Math.random() < 0.5 ? -1 : 1) : 0,
+                    speed: rnd(0.8, 1.5) });
+      }
     }
   }
   window.addEventListener("resize", resize);
@@ -456,6 +496,26 @@
         playNoise(0.08, 2400, 0.22, "bandpass", 900);
       playSample("body", 0.35, 1.05, pan);
     },
+    weapon: function (kind, pan) {
+      if (kind === "bat") { // trzask kija
+        playSample("block", 0.9, 0.72, pan); playSample("heavy", 1.0, 0.85, pan);
+        playNoise(0.09, 3200, 0.30, "bandpass", 700); playTone(96, 0.16, 0.4, "sine", 40);
+      } else if (kind === "chair") { // metaliczny brzęk krzesła
+        playSample("parry", 0.95, 0.78, pan); playSample("block", 0.9, 0.9, pan);
+        playTone(1240, 0.28, 0.14, "triangle", 760); playTone(1860, 0.2, 0.08, "triangle", 1100);
+        playNoise(0.16, 4200, 0.16, "highpass");
+      } else if (kind === "bottle") { // szkło + huk
+        playSample("parry", 0.9, 1.35, pan); playSample("hit", 0.9, 0.9, pan);
+        playNoise(0.22, 5600, 0.26, "highpass"); playTone(720, 0.18, 0.10, "triangle", 1500);
+      } else { // nunchaku: świst i klapnięcie
+        playSample("swish", 0.8, 1.25, pan); playSample("block", 0.85, 1.15, pan);
+        playNoise(0.07, 2400, 0.18, "bandpass", 900);
+      }
+    },
+    shield: function (pan) { // pokrywa kosza jak gong
+      playSample("parry", 0.9, 0.66, pan); playTone(880, 0.34, 0.16, "triangle", 620);
+      playTone(1320, 0.24, 0.09, "triangle", 980);
+    },
     grab: function (pan) { playSample("body", 0.8, 0.88, pan); playNoise(0.1, 500, 0.18, "lowpass", 160); },
     fall: function (pan) {
       playSample("slam", 1.0, 0.9 + Math.random() * 0.15, pan);
@@ -527,13 +587,16 @@
   }
 
   var F26 = { label: "2026", dir: 1, home: 0.30, x: 0, recoil: 0, recoilV: 0, hop: 0, rot: 0, ko: 0,
-              c1: "#8fd8ff", c2: "#1d7fd0", dark: "#0b3d6e", glove: "#2470d8", shoe: "#123a6b" };
+              c1: "#8fd8ff", c2: "#1d7fd0", dark: "#0b3d6e", glove: "#2470d8", shoe: "#123a6b",
+              weapons: ["chair", "bottle"], wi: 0, weapon: "chair", weaponHeld: true, drop: null, pickupAt: 0 };
   var F27 = { label: "2027", dir: -1, home: 0.70, x: 0, recoil: 0, recoilV: 0, hop: 0, rot: 0, ko: 0,
-              c1: "#ffe98a", c2: "#ff8a00", dark: "#7a2b00", glove: "#e01e5a", shoe: "#8a1030" };
+              c1: "#ffe98a", c2: "#ff8a00", dark: "#7a2b00", glove: "#e01e5a", shoe: "#8a1030",
+              weapons: ["bat", "nunchaku"], wi: 0, weapon: "bat", weaponHeld: true, drop: null, pickupAt: 0 };
   var fighters = [F26, F27];
 
   var action = null;            // bieżący cios
   var nextActionAt = 0;
+  var firstMoveDone = false;
   var freezeUntil = 0;          // hitstop jak w bijatykach
   var pendingCounter = null;    // kto ma kontrę po parry/sidestepie
   var comboCount = 0, comboDmg = 0, comboDefender = null, comboExpire = 0;
@@ -634,6 +697,66 @@
     if (cracks.length > 5) cracks.shift();
   }
 
+  var MOVE_NAMES = {
+    jab: "JAB!", cross: "DEMON PAW!", hook: "HOOK!", elbow: "ELBOW SMASH!",
+    upper: "ELECTRIC UPPERCUT!", knee: "KNEE LIFT!", lowkick: "LOW KICK!",
+    kick: "ROUNDHOUSE!", spin: "TORNADO KICK!", sweep: "HELL SWEEP!",
+    combo: "RUSH COMBO!", juggle: "JUGGLE!", grab: "GRAB!", throw: "SUPLEX!",
+    special: "RAGE ART!"
+  };
+  var WEAPON_NAMES = { bat: "HOME RUN!", nunchaku: "NUNCHAKU FLURRY!",
+                       chair: "CHAIR SHOT!", bottle: "SZAMPANEM!" };
+  var WEAPON_WORDS = { bat: "KIJEM!", nunchaku: "NUNCHAKU!",
+                       chair: "KRZESEM!", bottle: "BUTELKĄ!" };
+  var WEAPON_MOVES = { jab:1, cross:1, hook:1, elbow:1, upper:1, combo:1, special:1 };
+  function showMoveName(attacker, type, weapon) {
+    elMove.textContent = attacker.label + ": " + (weapon ? WEAPON_NAMES[weapon] : MOVE_NAMES[type] || type.toUpperCase());
+    elMove.classList.remove("show"); void elMove.offsetWidth;
+    elMove.classList.add("show");
+  }
+  function exciteCats(v) { catExcite = Math.max(catExcite, v); }
+  function dropWeapon(f, now, force) {
+    if (!f.weaponHeld || mode === "finale") return;
+    if (!force && Math.random() > 0.42) return;
+    f.weaponHeld = false;
+    f.drop = { kind: f.weapon, x: f.x + f.dir * 60 * scale, y: f.y - 30 * scale,
+               vx: -f.dir * rnd(120, 260) * scale, vy: -rnd(240, 380) * scale,
+               rot: rnd(0, 6.28), vr: rnd(-11, 11), landed: false };
+    f.pickupAt = now + rnd(2600, 4300);
+    impacts.push({ x: f.x, y: f.y - 120 * scale, t0: now, dur: 620,
+                   word: "WYPADŁO!", col: "#9adcff", size: 34 });
+    sfx.block(f === F27 ? 0.38 : -0.38);
+    exciteCats(0.75);
+  }
+  function updateWeapons(now, dt) {
+    for (var i = 0; i < 2; i++) {
+      var f = fighters[i];
+      if (!f.drop) continue;
+      var d = f.drop;
+      if (!d.landed) {
+        d.vy += 1500 * scale * dt; d.x += d.vx * dt; d.y += d.vy * dt; d.rot += d.vr * dt;
+        var floor = groundY + 4 * scale;
+        if (d.y >= floor) {
+          d.y = floor;
+          if (Math.abs(d.vy) > 260 * scale) { d.vy = -d.vy * 0.38; d.vx *= 0.6; d.vr *= 0.5; dust(d.x, floor, 5); sfx.block(f === F27 ? 0.3 : -0.3); }
+          else { d.landed = true; d.rot = Math.round(d.rot / Math.PI) * Math.PI + (d.kind === "chair" ? 0.35 : 0.08); }
+        }
+        d.x = clamp(d.x, 34, W - 34);
+      }
+      if (mode === "fight" && d.landed && now >= f.pickupAt && f.ko < 0.3) {
+        // podnosi z ziemi — i bierze następny sprzęt z arsenału
+        f.wi = (f.wi + 1) % f.weapons.length;
+        f.weapon = f.weapons[f.wi];
+        f.weaponHeld = true; f.drop = null;
+        impacts.push({ x: f.x, y: f.y - 130 * scale, t0: now, dur: 640,
+                       word: "PODNIÓSŁ!", col: "#7dff5e", size: 34 });
+        burst(f.x, groundY - 30 * scale, 14, ["#7dff5e", "#ffffff", "#ffd23e"], 300, 0.45, 3.4);
+        sfx.grab(f === F27 ? 0.38 : -0.38);
+        exciteCats(0.55);
+      }
+    }
+  }
+
   function startAction(now, forcedAttacker, forcedType) {
     var frenzy = remainingMs < 30000 && mode === "fight";
     var counter = false, attacker, type;
@@ -665,8 +788,9 @@
       else if (roll < pParry + pSide + pDodge + pBlock) outcome = "block";
     }
     if (!counter && outcome === "hit" && mv.big && Math.random() < 0.09) counter = true;
+    var weaponUse = (attacker.weaponHeld && WEAPON_MOVES[type]) ? attacker.weapon : null;
     action = {
-      attacker: attacker, defender: defender, type: type, outcome: outcome,
+      attacker: attacker, defender: defender, type: type, outcome: outcome, weapon: weaponUse,
       blocked: outcome === "block",
       dodge: outcome === "dodge" || outcome === "sidestep",
       sidestep: outcome === "sidestep", parry: outcome === "parry",
@@ -675,9 +799,10 @@
       hits: mv.hits, hitIdx: 0, word: pick(WORDS), seed: Math.random() * 10
     };
     var panA = attacker === F27 ? 0.38 : -0.38;
+    showMoveName(attacker, type, weaponUse);
     if (type === "special") { sfx.charge(panA); sfx.shout(panA, attacker === F26); }
     else {
-      sfx.whoosh(panA, type === "spin" || type === "kick" || type === "sweep" || type === "juggle");
+      sfx.whoosh(panA, !!weaponUse || type === "spin" || type === "kick" || type === "sweep" || type === "juggle");
       var shoutP = mv.big || type === "grab" ? 0.55 : 0.28;
       if (Math.random() < shoutP) sfx.shout(panA, attacker === F26);
     }
@@ -703,6 +828,8 @@
       freezeUntil = now + 70;
       breakCombo();
       sfx.parry(panD);
+      exciteCats(0.8);
+      if (a.weapon) dropWeapon(atk, now, Math.random() < 0.55);
       return;
     }
     if (a.dodge) {
@@ -732,17 +859,22 @@
       if (d === F27) hp27 = Math.max(58, hp27 - rnd(5, 9));
       registerCombo(atk, d, 15 * power, now);
       sfx.fall(panD); sfx.hurt(panD, d === F26);
+      exciteCats(1); spawnTribuneConfetti(26);
+      dropWeapon(d, now, Math.random() < 0.7);
       return;
     }
     if (a.blocked) {
       var bx = face.x - d.dir * 36 * scale;
       var by = a.type === "lowkick" || a.type === "sweep" ? groundY - 46 * scale : face.y;
-      impacts.push({ x: bx, y: by, t0: now, dur: 300, word: "BLOK!", col: "#9adcff", size: 30 });
+      var shieldBlock = d === F26 && a.type !== "lowkick" && a.type !== "sweep";
+      impacts.push({ x: bx, y: by, t0: now, dur: 340, word: shieldBlock ? "TARCZA!" : "BLOK!", col: "#9adcff", size: shieldBlock ? 36 : 30 });
       sparkLines(bx, by, 10, "#bfe9ff", 420);
       burst(bx, by, 10, ["#bfe9ff", "#ffffff"], 260, 0.35, 3);
       d.recoilV += -d.dir * 60 * scale;
       if (a.type === "special") { d.recoilV += -d.dir * 260 * scale; shake = Math.max(shake, 8); sfx.energy(panD); }
-      else { shake = Math.max(shake, 2.5); sfx.block(panD); }
+      else { shake = Math.max(shake, 2.5); if (shieldBlock) sfx.shield(panD); else sfx.block(panD); }
+      if (a.weapon) sfx.weapon(a.weapon, panD);
+      exciteCats(0.45);
       breakCombo();
       return;
     }
@@ -754,7 +886,9 @@
     else if (a.type === "juggle" && a.hitIdx > 1) { ty = d.y - 20 * scale; }
 
     var word;
-    if (a.counter && a.hitIdx <= 1) word = "COUNTER!";
+    if (a.weapon && a.type === "combo") word = [WEAPON_WORDS[a.weapon], "JESZCZE!", WEAPON_WORDS[a.weapon], "ŁUP!"][Math.min(3, a.hitIdx - 1)];
+    else if (a.weapon) word = WEAPON_WORDS[a.weapon];
+    else if (a.counter && a.hitIdx <= 1) word = "COUNTER!";
     else if (a.type === "combo") word = ["JAB!", "CROSS!", "HAK!", "ŁUP!"][Math.min(3, a.hitIdx - 1)];
     else if (a.type === "juggle") word = ["WYRZUT!", "JUGGLE!", "JESZCZE!", "NA DESKI!"][Math.min(3, a.hitIdx - 1)];
     else if (a.type === "spin") word = "Z OBROTU!";
@@ -779,7 +913,15 @@
       particles.push({ x: face.x, y: face.y - 30 * scale, vx: rnd(-260, 260) * scale, vy: rnd(-300, -40) * scale,
                        g: 620 * scale, life: 0, ttl: rnd(0.5, 0.9), r: rnd(6, 11) * scale, col: "#ffd23e", kind: "star", rot: rnd(0, 6.28), vr: rnd(-9, 9) });
 
-    var pw = a.pow * power;
+    var pw = a.pow * power * (a.weapon ? 1.22 : 1);
+    if (a.weapon) {
+      shake = Math.max(shake, 10);
+      sparkLines(tx, ty, 14, "#ffe45e", 820);
+      if (a.weapon === "bottle") burst(tx, ty, 22, ["#7dff5e", "#ffffff", "#ffd23e"], 560, 0.65, 3.6);
+      if (a.weapon === "chair") rings.push({ x: tx, y: ty, r: 6, vr: 520 * scale, life: 0, ttl: 0.36, col: "#bfe9ff" });
+    }
+    if (big || a.weapon || a.counter) { exciteCats(a.type === "special" || a.counter ? 1 : 0.8); }
+    if (a.type === "special" || a.counter || a.type === "spin") spawnTribuneConfetti(30);
     d.recoilV += -d.dir * (big ? 340 : 235) * scale * pw;
     d.hop = Math.max(d.hop, big ? 1 : 0.55);
     shake = Math.max(shake, a.type === "special" ? 17 : big ? 9 : 6);
@@ -807,6 +949,7 @@
     else hp27 = Math.min(100, hp27 + rnd(0.5, 1.6));
     registerCombo(atk, d, 10 * pw, now);
 
+    if (a.weapon) sfx.weapon(a.weapon, panD);
     if (a.counter && a.hitIdx <= 1) sfx.counter(panD);
     else if (a.type === "special") sfx.energy(panD);
     else if (a.type === "sweep") sfx.sweepFall(panD);
@@ -817,6 +960,8 @@
     else if (big) sfx.kick(panD);
     else sfx.punch(panD);
     if (Math.random() < (d === F26 ? 0.72 : 0.45)) sfx.hurt(panD, d === F26);
+    if (big || a.counter || a.type === "sweep" || (a.type === "juggle" && a.hitIdx >= 4))
+      dropWeapon(d, now, a.type === "special" || a.counter);
   }
 
   function burst(x, y, n, cols, speed, ttl, r) {
@@ -829,9 +974,9 @@
   }
 
   /* pozycje postaci (środek tułowia = środek napisu) */
-  function bodySize() { return 118 * scale; }          // rozmiar fontu cyfr
+  function bodySize() { return 108 * scale; }          // rozmiar fontu cyfr
   function fighterX(f, now) {
-    var home = W * (portrait ? (f === F26 ? 0.285 : 0.715) : f.home);
+    var home = W * (portrait ? (f === F26 ? 0.29 : 0.71) : f.home);
     var sway = Math.sin(now / 210 + (f === F26 ? 0 : 2.4)) * 12 * scale;
     var lunge = 0;
     if (action && (mode === "fight" || mode === "finalblow")) {
@@ -923,10 +1068,10 @@
   function shoe(x, y, dir, col) {
     ctx.fillStyle = col;
     ctx.beginPath();
-    ctx.ellipse(x + dir * 8 * scale, y, 19 * scale, 9.5 * scale, 0, 0, 6.283);
+    ctx.ellipse(x + dir * 10 * scale, y, 25 * scale, 12 * scale, 0, 0, 6.283);
     ctx.fill();
     ctx.fillStyle = "rgba(255,255,255,.85)";
-    ctx.fillRect(x - 11 * scale, y + 5 * scale, 38 * scale, 4.5 * scale);
+    ctx.fillRect(x - 15 * scale, y + 7 * scale, 50 * scale, 5.5 * scale);
   }
   function star(x, y, r, rot, col) {
     ctx.save(); ctx.translate(x, y); ctx.rotate(rot); ctx.fillStyle = col;
@@ -1040,7 +1185,13 @@
       }
       var kneeX = (hipX + footX) / 2 + f.dir * 14 * scale;
       var kneeY = (hipY + footY) / 2;
-      limb(hipX, hipY, kneeX, kneeY, footX, footY - 6 * scale, 17 * scale, f.dark);
+      limb(hipX, hipY, kneeX, kneeY, footX, footY - 6 * scale, 22 * scale, f.dark);
+      // ochraniacz na goleń + nakolannik
+      limb((kneeX + footX) / 2, (kneeY + footY) / 2, (kneeX + footX * 2) / 3, (kneeY + footY * 2) / 3,
+           footX, footY - 12 * scale, 25 * scale, is26 ? "#5b7fa6" : "#e01e5a");
+      ctx.fillStyle = is26 ? "#8fb6d9" : "#ffd23e";
+      ctx.beginPath(); ctx.arc(kneeX, kneeY, 13 * scale, 0, 6.283); ctx.fill();
+      ctx.strokeStyle = f.dark; ctx.lineWidth = 3 * scale; ctx.stroke();
       shoe(footX, footY, f.dir, f.shoe);
     }
 
@@ -1049,8 +1200,10 @@
     drawArm(f, armPose.back, halfW, topY, true);
     /* --- tułów: cyfry --- */
     drawBody(f, size, halfW, topY, botY, now);
-    /* --- ręka przednia --- */
+    if (is26 && ko < 0.5) drawShield(armPose.back, f, now);
+    /* --- ręka przednia + sprzęt --- */
     drawArm(f, armPose.front, halfW, topY, false);
+    if (f.weaponHeld && ko < 0.5) drawHeldWeapon(f, armPose.front, now);
 
     // kula energii przy ciosie specjalnym
     if (action && action.attacker === f && action.type === "special" && mode === "fight") {
@@ -1241,8 +1394,8 @@
     var shY = topY + 52 * scale;
     var elX = (shX + hand.x) / 2, elY = (shY + hand.y) / 2 + 26 * scale;
     if (Math.abs(hand.x - shX) > halfW * 0.9) elY = (shY + hand.y) / 2 + 6 * scale; // wyprostowana przy ciosie
-    limb(shX, shY, elX, elY, hand.x, hand.y, 16 * scale, f.dark);
-    glove(hand.x, hand.y, 25 * scale, f.glove, f.dark);
+    limb(shX, shY, elX, elY, hand.x, hand.y, 21 * scale, f.dark);
+    glove(hand.x, hand.y, 32 * scale, f.glove, f.dark);
   }
 
   function drawBody(f, size, halfW, topY, botY, now) {
@@ -1265,10 +1418,183 @@
     ctx.beginPath(); ctx.ellipse(-halfW * 0.34, topY + size * 0.20, halfW * 0.55, size * 0.16, -0.35, 0, 6.283); ctx.fill();
     ctx.restore();
 
+    if (!is26) drawBelt(halfW, botY);
     if (is26) drawBruises(halfW, topY, size);
     drawFace(f, halfW, topY, size, now);
     if (!is26 && mode === "finale") drawCrown(halfW, topY, now);
     if (is26) drawBandage(halfW, topY, size);
+  }
+
+  function drawBelt(halfW, botY) {
+    // pas mistrzowski 2027
+    var bw = halfW * 1.52, bh = 28 * scale, by = botY - bh * 0.72;
+    ctx.save();
+    ctx.fillStyle = "#2a0f2e";
+    roundRect(-bw / 2, by, bw, bh, 12 * scale); ctx.fill();
+    ctx.strokeStyle = "#ffd23e"; ctx.lineWidth = 3.5 * scale; ctx.stroke();
+    for (var i = -2; i <= 2; i++) {
+      if (i === 0) continue;
+      ctx.fillStyle = "#f5a300";
+      ctx.beginPath(); ctx.arc(i * bw * 0.19, by + bh / 2, 9 * scale, 0, 6.283); ctx.fill();
+      ctx.strokeStyle = "#8a5a00"; ctx.lineWidth = 2 * scale; ctx.stroke();
+    }
+    var g = ctx.createRadialGradient(0, by + bh / 2, 2, 0, by + bh / 2, 30 * scale);
+    g.addColorStop(0, "#fff3a6"); g.addColorStop(1, "#f5a300");
+    ctx.fillStyle = g;
+    ctx.beginPath(); ctx.ellipse(0, by + bh / 2, 31 * scale, 24 * scale, 0, 0, 6.283); ctx.fill();
+    ctx.strokeStyle = "#8a5a00"; ctx.lineWidth = 3 * scale; ctx.stroke();
+    star(0, by + bh / 2, 15 * scale, 0, "#e01e5a");
+    ctx.restore();
+  }
+  function drawShield(hand, f, now) {
+    // tarcza 2026 z pokrywy kosza na śmieci
+    var x = hand.x + f.dir * 20 * scale, y = hand.y + 16 * scale, r = 42 * scale;
+    ctx.save(); ctx.translate(x, y); ctx.rotate(Math.sin(now / 300) * 0.05);
+    var g = ctx.createRadialGradient(-r * 0.3, -r * 0.35, 4, 0, 0, r);
+    g.addColorStop(0, "#e8eef4"); g.addColorStop(0.6, "#9fb2c4"); g.addColorStop(1, "#5f7488");
+    ctx.fillStyle = g;
+    ctx.beginPath(); ctx.arc(0, 0, r, 0, 6.283); ctx.fill();
+    ctx.strokeStyle = "#3d4f61"; ctx.lineWidth = 6 * scale; ctx.stroke();
+    ctx.strokeStyle = "rgba(61,79,97,.55)"; ctx.lineWidth = 3 * scale;
+    ctx.beginPath(); ctx.arc(0, 0, r * 0.72, 0, 6.283); ctx.stroke();
+    ctx.beginPath(); ctx.arc(0, 0, r * 0.42, 0, 6.283); ctx.stroke();
+    // wgniecenia po ciosach
+    ctx.fillStyle = "rgba(70,90,110,.5)";
+    var dents = [[-0.4,-0.2,0.16],[0.35,0.3,0.13],[0.15,-0.5,0.1]];
+    for (var i = 0; i < dents.length; i++) {
+      ctx.beginPath(); ctx.arc(dents[i][0] * r, dents[i][1] * r, dents[i][2] * r, 0, 6.283); ctx.fill();
+    }
+    // uchwyt
+    ctx.strokeStyle = "#33465a"; ctx.lineWidth = 8 * scale; ctx.lineCap = "round";
+    ctx.beginPath(); ctx.arc(0, 0, r * 0.24, Math.PI * 1.08, Math.PI * 1.92); ctx.stroke();
+    ctx.restore();
+  }
+  function drawWeaponShape(kind, now) {
+    // rysowane wzdłuż +X od rękojeści; jednostka = scale
+    var u = scale * (kind === "chair" ? 0.80 : kind === "bat" ? 0.94 : 1);
+    ctx.lineCap = "round"; ctx.lineJoin = "round";
+    if (kind === "bat") {
+      var g = ctx.createLinearGradient(0, -14 * u, 0, 14 * u);
+      g.addColorStop(0, "#f2c078"); g.addColorStop(0.5, "#d99a4e"); g.addColorStop(1, "#a96a2c");
+      ctx.fillStyle = g; ctx.strokeStyle = "#6e4214"; ctx.lineWidth = 3.5 * u;
+      ctx.beginPath();
+      ctx.moveTo(-16 * u, -6 * u); ctx.lineTo(58 * u, -9 * u);
+      ctx.quadraticCurveTo(150 * u, -17 * u, 158 * u, 0);
+      ctx.quadraticCurveTo(150 * u, 17 * u, 58 * u, 9 * u);
+      ctx.lineTo(-16 * u, 6 * u); ctx.closePath(); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = "#3a2a1a"; ctx.fillRect(-18 * u, -7 * u, 42 * u, 14 * u); // owijka
+      ctx.fillStyle = "#e01e5a"; ctx.fillRect(96 * u, -14.5 * u, 16 * u, 29 * u);
+      ctx.fillStyle = "#7a2b00";
+      ctx.font = "900 " + (17 * u) + "px 'Arial Black',sans-serif";
+      ctx.textAlign = "center"; ctx.textBaseline = "middle";
+      ctx.fillText("27", 132 * u, 1 * u);
+    } else if (kind === "nunchaku") {
+      var sway = Math.sin(now / 90) * 0.55;
+      ctx.strokeStyle = "#c8d2dc"; ctx.lineWidth = 4 * u;
+      ctx.beginPath(); ctx.moveTo(52 * u, 0);
+      ctx.quadraticCurveTo(78 * u, Math.sin(now / 90) * 20 * u, 96 * u, Math.cos(now / 90) * 16 * u);
+      ctx.stroke();
+      function stick(x, y, ang) {
+        ctx.save(); ctx.translate(x, y); ctx.rotate(ang);
+        ctx.fillStyle = "#8a4b1f"; ctx.strokeStyle = "#4d2708"; ctx.lineWidth = 3 * u;
+        roundRect(0, -9 * u, 58 * u, 18 * u, 8 * u); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = "#ffd23e"; ctx.fillRect(8 * u, -9 * u, 7 * u, 18 * u);
+        ctx.fillRect(42 * u, -9 * u, 7 * u, 18 * u);
+        ctx.restore();
+      }
+      stick(-8 * u, 0, 0);
+      stick(96 * u, Math.cos(now / 90) * 16 * u, sway + 0.5);
+    } else if (kind === "chair") {
+      // składane krzesło jak z wrestlingu: czerwone siedzisko, stalowe nogi
+      ctx.strokeStyle = "#c8d2dc"; ctx.lineWidth = 8 * u;
+      ctx.beginPath();
+      ctx.moveTo(6 * u, -52 * u); ctx.lineTo(30 * u, 58 * u);   // nogi
+      ctx.moveTo(86 * u, -30 * u); ctx.lineTo(104 * u, 58 * u);
+      ctx.moveTo(6 * u, -52 * u); ctx.lineTo(-14 * u, 58 * u);
+      ctx.stroke();
+      ctx.fillStyle = "#d92c1e"; ctx.strokeStyle = "#7a0f08"; ctx.lineWidth = 3.5 * u;
+      roundRect(-8 * u, -66 * u, 96 * u, 26 * u, 8 * u); ctx.fill(); ctx.stroke(); // oparcie
+      roundRect(0, -8 * u, 104 * u, 24 * u, 8 * u); ctx.fill(); ctx.stroke();     // siedzisko
+      ctx.fillStyle = "rgba(255,255,255,.35)";
+      ctx.fillRect(6 * u, -62 * u, 84 * u, 6 * u);
+    } else { // butelka szampana
+      ctx.fillStyle = "#14532d"; ctx.strokeStyle = "#07240f"; ctx.lineWidth = 3.5 * u;
+      ctx.beginPath();
+      ctx.moveTo(-14 * u, -17 * u); ctx.lineTo(38 * u, -17 * u);
+      ctx.quadraticCurveTo(66 * u, -14 * u, 82 * u, -7 * u);
+      ctx.lineTo(104 * u, -7 * u); ctx.lineTo(104 * u, 7 * u); ctx.lineTo(82 * u, 7 * u);
+      ctx.quadraticCurveTo(66 * u, 14 * u, 38 * u, 17 * u);
+      ctx.lineTo(-14 * u, 17 * u); ctx.quadraticCurveTo(-22 * u, 0, -14 * u, -17 * u);
+      ctx.closePath(); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = "#f5c542"; ctx.fillRect(80 * u, -8 * u, 26 * u, 16 * u); // folia
+      ctx.fillStyle = "#e8c39a"; ctx.fillRect(104 * u, -6 * u, 12 * u, 12 * u); // korek
+      ctx.fillStyle = "#fff7e0"; ctx.fillRect(2 * u, -13 * u, 34 * u, 26 * u);  // etykieta
+      ctx.fillStyle = "#b3123f";
+      ctx.font = "900 " + (15 * u) + "px 'Arial Black',sans-serif";
+      ctx.textAlign = "center"; ctx.textBaseline = "middle";
+      ctx.fillText("26", 19 * u, 1 * u);
+      ctx.fillStyle = "rgba(255,255,255,.4)"; ctx.fillRect(-8 * u, -14 * u, 44 * u, 5 * u);
+    }
+  }
+  function drawHeldWeapon(f, hand, now) {
+    var dir = f.dir;
+    var idle = dir > 0 ? -1.12 : Math.PI + 1.12;
+    var ang = idle + Math.sin(now / 240 + (f === F26 ? 0 : 2)) * 0.13;
+    var swinging = false, swingP = 0;
+    if (action && action.attacker === f && action.weapon && mode === "fight") {
+      var p = clamp((animNow - action.t0) / action.dur, 0, 1);
+      var hitP = action.hits[0];
+      if (action.type === "combo") {
+        swingP = Math.abs(Math.sin(p * Math.PI * 3.2));
+        ang = (dir > 0 ? -2.15 + swingP * 2.5 : Math.PI + 2.15 - swingP * 2.5);
+      } else if (p < hitP) { // zamach do tyłu
+        var wp = easeOut(p / hitP);
+        ang = dir > 0 ? idle - wp * 1.25 : idle + wp * 1.25;
+      } else { // cięcie w dół przez przeciwnika i powrót
+        var cp = clamp((p - hitP) / 0.30, 0, 1);
+        var cut = easeOut(cp) * (1 - easeOut(clamp((p - 0.78) / 0.22, 0, 1)) * 0.85);
+        ang = dir > 0 ? -2.37 + cut * 2.95 : Math.PI + 2.37 - cut * 2.95;
+        swingP = cut;
+      }
+      swinging = p > 0.06 && p < 0.92;
+    } else if (mode === "finale" && f === F27) {
+      ang = -Math.PI / 2 + Math.sin(now / 190) * 0.22; // kij w górę, zwycięstwo
+    }
+    ctx.save();
+    ctx.translate(hand.x, hand.y);
+    if (swinging) { // smuga zamachu
+      ctx.save();
+      ctx.globalAlpha = 0.30;
+      ctx.strokeStyle = f === F27 ? "#ffd23e" : "#9adcff";
+      ctx.lineWidth = 26 * scale; ctx.lineCap = "round";
+      ctx.beginPath();
+      var a0 = ang - dir * 0.85, a1 = ang + dir * 0.1;
+      ctx.arc(0, 0, 118 * scale, Math.min(a0, a1), Math.max(a0, a1));
+      ctx.stroke(); ctx.restore();
+    }
+    ctx.rotate(ang);
+    drawWeaponShape(f.weapon, now);
+    ctx.restore();
+    glove(hand.x, hand.y, 30 * scale, f.glove, f.dark); // rękawica na rękojeści
+  }
+  function drawDroppedWeapons(now) {
+    for (var i = 0; i < 2; i++) {
+      var f = fighters[i];
+      if (!f.drop) continue;
+      var d = f.drop;
+      ctx.fillStyle = "rgba(0,0,0,.35)";
+      ctx.beginPath(); ctx.ellipse(d.x, groundY + 12 * scale, 52 * scale, 9 * scale, 0, 0, 6.283); ctx.fill();
+      if (d.landed && mode === "fight") { // błysk, żeby było widać, że czeka na podniesienie
+        ctx.save();
+        ctx.globalAlpha = 0.35 + 0.3 * Math.sin(now / 160);
+        ctx.strokeStyle = "#ffd23e"; ctx.lineWidth = 3;
+        ctx.beginPath(); ctx.ellipse(d.x, groundY + 8 * scale, 62 * scale, 13 * scale, 0, 0, 6.283); ctx.stroke();
+        ctx.restore();
+      }
+      ctx.save(); ctx.translate(d.x, d.y); ctx.rotate(d.rot);
+      drawWeaponShape(d.kind, now);
+      ctx.restore();
+    }
   }
 
   function drawBruises(halfW, topY, size) {
@@ -1539,6 +1865,18 @@
       });
     }
   }
+  function spawnTribuneConfetti(n) {
+    var rowH = tribuneRowH();
+    for (var i = 0; i < n; i++) {
+      var row = (Math.random() * (portrait ? 4 : 3)) | 0;
+      confetti.push({
+        x: rnd(W * 0.04, W * 0.96), y: groundY - row * rowH - rnd(18, 46),
+        vx: rnd(-90, 90), vy: rnd(-330, -150),
+        w: rnd(6, 13), h: rnd(4, 8), rot: rnd(0, 6.28), vr: rnd(-9, 9),
+        sway: rnd(0, 6.28), col: pick(COLORS)
+      });
+    }
+  }
   function spawnCracker() {
     crackers.push({ x: rnd(W * 0.05, W * 0.95), y: groundY + rnd(4, 26 * scale), t: 0, ttl: rnd(0.5, 1.5), nextPop: 0 });
   }
@@ -1571,6 +1909,8 @@
     action = { attacker: F27, defender: F26, type: "final", blocked: false, dodge: false,
                parry: false, sidestep: false, counter: false, pow: 2,
                t0: animNow, dur: 1350, hits: [0.58], hitIdx: 0, word: "K.O.!", seed: 1 };
+    elMove.textContent = "2027: FINAL BLOW!";
+    elMove.classList.remove("show"); void elMove.offsetWidth; elMove.classList.add("show");
     slowUntil = now + 1000; // slow-motion do momentu trafienia
     sfx.whoosh(0.38, true);
     sfx.shout(0.38, false);
@@ -1581,7 +1921,12 @@
     action = null;
     elLabel.textContent = test ? "próba generalna — tak będzie o północy!" : "nowy rok już tu jest!";
     fireBtn.textContent = test ? "↩ Wróć do walki" : "🎆 Jeszcze więcej fajerwerków";
-    // nokaut: 2026 leci na deski
+    // nokaut: 2026 leci na deski, sprzęt wypada mu z ręki
+    if (F26.weaponHeld) { F26.weaponHeld = false;
+      F26.drop = { kind: F26.weapon, x: F26.x + 40 * scale, y: F26.y - 40 * scale,
+                   vx: -F26.dir * 320 * scale, vy: -430 * scale, rot: 0, vr: -13, landed: false }; }
+    F27.wi = 0; F27.weapon = "bat"; F27.weaponHeld = true; F27.drop = null;
+    exciteCats(1); spawnTribuneConfetti(110);
     F26.recoilV = -F26.dir * 420 * scale;
     F26.hop = 1.6;
     var face = facePos(F26);
@@ -1607,6 +1952,8 @@
   function backToFight(now) {
     mode = "fight"; finaleTest = false;
     breakCombo(); pendingCounter = null; cracks = []; ghosts = [];
+    F26.wi = 0; F26.weapon = "chair"; F26.weaponHeld = true; F26.drop = null;
+    F27.wi = 0; F27.weapon = "bat"; F27.weaponHeld = true; F27.drop = null;
     announce("FIGHT!");
     timeScale = 1; slowUntil = 0; action = null;
     F26.ko = 0; F26.recoil = 0; F26.recoilV = 0; F26.hop = 0;
@@ -1641,6 +1988,200 @@
       sfx.whistle();
     }
   });
+
+  /* ---------------- trybuna kotów ---------------- */
+  function tribuneRowH() { return clamp(H * (portrait ? 0.043 : 0.078), 27, 50); }
+  function drawCat(x, baseY, r, cat, now, boss) {
+    var ex = catExcite;
+    var jump = boss ? 0 : Math.abs(Math.sin(now / (300 - ex * 150) * cat.speed + cat.phase)) * (2.5 + ex * 15);
+    var y = baseY - jump;
+    ctx.save(); ctx.translate(x, y);
+    // ogon
+    ctx.strokeStyle = cat.col; ctx.lineWidth = r * 0.30; ctx.lineCap = "round";
+    ctx.beginPath();
+    var tailSway = Math.sin(now / 260 * cat.speed + cat.phase) * r * 0.35;
+    ctx.moveTo(r * 0.75, -r * 0.25);
+    ctx.quadraticCurveTo(r * 1.35, -r * 0.7, r * 1.25 + tailSway, -r * 1.55);
+    ctx.stroke();
+    // tułów
+    if (boss) { // garnitur bossa
+      ctx.fillStyle = "#1c1f2b";
+      ctx.beginPath(); ctx.ellipse(0, -r * 0.45, r * 1.02, r * 0.95, 0, 0, 6.283); ctx.fill();
+      ctx.fillStyle = "#f4f1e8";
+      ctx.beginPath(); ctx.moveTo(-r * 0.34, -r * 1.25); ctx.lineTo(r * 0.34, -r * 1.25); ctx.lineTo(0, -r * 0.15); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = "#b3123f";
+      ctx.beginPath(); ctx.moveTo(-r * 0.13, -r * 1.22); ctx.lineTo(r * 0.13, -r * 1.22);
+      ctx.lineTo(r * 0.17, -r * 0.35); ctx.lineTo(0, -r * 0.16); ctx.lineTo(-r * 0.17, -r * 0.35); ctx.closePath(); ctx.fill();
+      ctx.strokeStyle = "#ffd23e"; ctx.lineWidth = r * 0.09;
+      ctx.beginPath(); ctx.arc(0, -r * 0.95, r * 0.52, 0.25 * Math.PI, 0.75 * Math.PI); ctx.stroke();
+    } else {
+      ctx.fillStyle = cat.col;
+      ctx.beginPath(); ctx.ellipse(0, -r * 0.42, r * 0.88, r * 0.82, 0, 0, 6.283); ctx.fill();
+      if (cat.belly) {
+        ctx.fillStyle = "rgba(255,252,245,.92)";
+        ctx.beginPath(); ctx.ellipse(0, -r * 0.30, r * 0.46, r * 0.55, 0, 0, 6.283); ctx.fill();
+      }
+      if (cat.patch) {
+        ctx.fillStyle = "rgba(60,45,40,.75)";
+        ctx.beginPath(); ctx.ellipse(-r * 0.5, -r * 0.75, r * 0.34, r * 0.30, 0.5, 0, 6.283); ctx.fill();
+      }
+    }
+    // łapki: machają, przy ekscytacji obie w górę
+    var pawsUp = ex > 0.55 && !boss;
+    for (var side = -1; side <= 1; side += 2) {
+      var waving = boss ? side === 1 : (pawsUp || cat.paw === side);
+      var wave = Math.sin(now / (boss ? 420 : 170 - ex * 70) * cat.speed + cat.phase + side) * (boss ? 0.25 : 0.55);
+      var px, py;
+      if (waving) { px = side * r * (1.02 + Math.sin(wave) * 0.22); py = -r * (1.72 + Math.cos(wave) * 0.20); }
+      else { px = side * r * 0.72; py = -r * 0.12; }
+      ctx.strokeStyle = boss ? "#1c1f2b" : cat.col; ctx.lineWidth = r * 0.34; ctx.lineCap = "round";
+      ctx.beginPath(); ctx.moveTo(side * r * 0.62, -r * 0.85); ctx.lineTo(px, py); ctx.stroke();
+      ctx.fillStyle = cat.belly || boss ? "#fffaf0" : cat.col;
+      ctx.beginPath(); ctx.arc(px, py, r * 0.30, 0, 6.283); ctx.fill();
+      ctx.fillStyle = "rgba(255,150,170,.9)";
+      ctx.beginPath(); ctx.arc(px, py, r * 0.13, 0, 6.283); ctx.fill();
+    }
+    // głowa
+    var hy = -r * 1.62;
+    ctx.fillStyle = cat.col;
+    for (var e = -1; e <= 1; e += 2) { // uszy
+      ctx.beginPath();
+      ctx.moveTo(e * r * 0.72, hy - r * 0.52);
+      ctx.lineTo(e * r * 0.88, hy - r * 1.28);
+      ctx.lineTo(e * r * 0.16, hy - r * 0.86);
+      ctx.closePath(); ctx.fill();
+      ctx.fillStyle = "#ffb3c2";
+      ctx.beginPath();
+      ctx.moveTo(e * r * 0.64, hy - r * 0.68);
+      ctx.lineTo(e * r * 0.76, hy - r * 1.08);
+      ctx.lineTo(e * r * 0.32, hy - r * 0.82);
+      ctx.closePath(); ctx.fill();
+      ctx.fillStyle = cat.col;
+    }
+    ctx.beginPath(); ctx.arc(0, hy, r * 0.92, 0, 6.283); ctx.fill();
+    if (cat.patch) {
+      ctx.fillStyle = "rgba(60,45,40,.8)";
+      ctx.beginPath(); ctx.ellipse(r * 0.45, hy - r * 0.42, r * 0.38, r * 0.34, 0.4, 0, 6.283); ctx.fill();
+    }
+    if (cat.tabby) {
+      ctx.strokeStyle = "rgba(0,0,0,.28)"; ctx.lineWidth = r * 0.10; ctx.lineCap = "round";
+      for (var tI = -1; tI <= 1; tI++) {
+        ctx.beginPath(); ctx.moveTo(tI * r * 0.34, hy - r * 0.88); ctx.lineTo(tI * r * 0.30, hy - r * 0.58); ctx.stroke();
+      }
+    }
+    if (cat.belly) {
+      ctx.fillStyle = "rgba(255,252,245,.95)";
+      ctx.beginPath(); ctx.ellipse(0, hy + r * 0.42, r * 0.52, r * 0.44, 0, 0, 6.283); ctx.fill();
+    }
+    if (boss) { // okulary bossa
+      ctx.fillStyle = "#0c0e16";
+      roundRect(-r * 0.78, hy - r * 0.34, r * 0.68, r * 0.44, r * 0.16); ctx.fill();
+      roundRect(r * 0.10, hy - r * 0.34, r * 0.68, r * 0.44, r * 0.16); ctx.fill();
+      ctx.fillRect(-r * 0.12, hy - r * 0.22, r * 0.24, r * 0.10);
+      ctx.fillStyle = "rgba(255,255,255,.35)";
+      ctx.fillRect(-r * 0.62, hy - r * 0.28, r * 0.30, r * 0.09);
+      ctx.fillRect(r * 0.26, hy - r * 0.28, r * 0.30, r * 0.09);
+    } else {
+      var blink = ((now + cat.phase * 900) % 3600) < 120;
+      ctx.fillStyle = "#17182b";
+      for (var e2 = -1; e2 <= 1; e2 += 2) {
+        if (blink) ctx.fillRect(e2 * r * 0.38 - r * 0.14, hy - r * 0.10, r * 0.28, r * 0.07);
+        else { ctx.beginPath(); ctx.ellipse(e2 * r * 0.38, hy - r * 0.08, r * 0.13, r * 0.19, 0, 0, 6.283); ctx.fill(); }
+      }
+    }
+    // nos i pyszczek: otwarty, gdy trybuna szaleje
+    ctx.fillStyle = "#ff8fab";
+    ctx.beginPath();
+    ctx.moveTo(-r * 0.11, hy + r * 0.22); ctx.lineTo(r * 0.11, hy + r * 0.22); ctx.lineTo(0, hy + r * 0.36);
+    ctx.closePath(); ctx.fill();
+    if (ex > 0.5 && !boss) {
+      ctx.fillStyle = "#7a2436";
+      ctx.beginPath(); ctx.ellipse(0, hy + r * 0.56, r * 0.20, r * 0.24, 0, 0, 6.283); ctx.fill();
+      ctx.fillStyle = "#ff9db4";
+      ctx.beginPath(); ctx.ellipse(0, hy + r * 0.66, r * 0.13, r * 0.10, 0, 0, 6.283); ctx.fill();
+    } else {
+      ctx.strokeStyle = "rgba(23,24,43,.8)"; ctx.lineWidth = r * 0.07; ctx.lineCap = "round";
+      ctx.beginPath(); ctx.arc(-r * 0.13, hy + r * 0.38, r * 0.14, 0.1 * Math.PI, 0.85 * Math.PI); ctx.stroke();
+      ctx.beginPath(); ctx.arc(r * 0.13, hy + r * 0.38, r * 0.14, 0.15 * Math.PI, 0.9 * Math.PI); ctx.stroke();
+    }
+    // wąsy
+    ctx.strokeStyle = "rgba(255,255,255,.55)"; ctx.lineWidth = Math.max(1, r * 0.045);
+    for (var wI = 0; wI < 2; wI++) for (var sI = -1; sI <= 1; sI += 2) {
+      ctx.beginPath();
+      ctx.moveTo(sI * r * 0.30, hy + r * (0.30 + wI * 0.14));
+      ctx.lineTo(sI * r * 1.05, hy + r * (0.18 + wI * 0.30));
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+  function drawTribune(now) {
+    var rows = portrait ? 4 : 3;
+    var rowH = tribuneRowH();
+    var topY = groundY - rows * rowH;
+    // konstrukcja trybun
+    for (var row = 0; row < rows; row++) {
+      var sy = groundY - (row + 1) * rowH;
+      var g = ctx.createLinearGradient(0, sy, 0, sy + rowH);
+      g.addColorStop(0, row % 2 ? "#1d2450" : "#232c5e");
+      g.addColorStop(1, "#12173a");
+      ctx.fillStyle = g;
+      ctx.fillRect(0, sy, W, rowH + 2);
+      ctx.fillStyle = "rgba(255,210,62,.35)";
+      ctx.fillRect(0, sy, W, 2.5);
+    }
+    // transparenty kibiców
+    var banners = [
+      { fx: 0.17, row: 2, text: "DAWAJ!", col: "#e01e5a" },
+      { fx: 0.83, row: 2, text: "K.O.!", col: "#1d9fe0" },
+      { fx: 0.50, row: rows - 1, text: "2027!", col: "#ff8a00" }
+    ];
+    for (var bi = 0; bi < banners.length; bi++) {
+      var bn = banners[bi];
+      if (portrait && bi === 2) continue; // środek portrait zostaje dla walki
+      var bx = W * bn.fx, by = groundY - (bn.row + 1) * rowH - rowH * 0.52;
+      var bw = Math.min(W * 0.30, 190), bh = rowH * 0.66;
+      ctx.save(); ctx.translate(bx, by + Math.sin(now / 340 + bi * 2) * 3);
+      ctx.rotate(Math.sin(now / 420 + bi) * 0.035);
+      ctx.strokeStyle = "#d8c9a3"; ctx.lineWidth = 4; ctx.lineCap = "round";
+      ctx.beginPath(); ctx.moveTo(-bw / 2, -bh / 2 - 8); ctx.lineTo(-bw / 2, bh); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(bw / 2, -bh / 2 - 8); ctx.lineTo(bw / 2, bh); ctx.stroke();
+      ctx.fillStyle = "#fff7e6";
+      roundRect(-bw / 2, -bh / 2, bw, bh, 7); ctx.fill();
+      ctx.strokeStyle = bn.col; ctx.lineWidth = 4; ctx.stroke();
+      ctx.fillStyle = bn.col;
+      ctx.font = "900 " + Math.min(bh * 0.58, bw / (bn.text.length * 0.62)) + "px 'Arial Black',sans-serif";
+      ctx.textAlign = "center"; ctx.textBaseline = "middle";
+      ctx.fillText(bn.text, 0, 2);
+      ctx.restore();
+    }
+    // koty, od tylnego rzędu
+    var bossCat = { col: "#f59b3c", belly: true, tabby: true, patch: false, phase: 1.3, paw: 1, speed: 0.7 };
+    for (var r2 = 0; r2 < rows; r2++) {
+      var baseY = groundY - r2 * rowH - 2;
+      var cr = rowH * 0.36;
+      if (r2 === rows - 1) {
+        // honorowe miejsce na górze trybun: boss w garniturze
+        ctx.fillStyle = "#3a1030";
+        ctx.fillRect(W / 2 - cr * 2.1, baseY - rowH * 0.42, cr * 4.2, rowH * 0.42);
+        ctx.fillStyle = "#ffd23e";
+        ctx.fillRect(W / 2 - cr * 2.1, baseY - rowH * 0.42, cr * 4.2, 3.5);
+        drawCat(W / 2, baseY - rowH * 0.38, cr * 1.5, bossCat, now, true);
+      }
+      for (var ci = 0; ci < cats.length; ci++) {
+        var cat = cats[ci];
+        if (cat.row !== r2) continue;
+        drawCat(cat.x, baseY, cr, cat, now, false);
+      }
+    }
+    // barierka przed trybuną
+    ctx.strokeStyle = "rgba(200,215,235,.5)"; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.moveTo(0, groundY - 4); ctx.lineTo(W, groundY - 4); ctx.stroke();
+    ctx.lineWidth = 2;
+    for (var px2 = 14; px2 < W; px2 += 46) {
+      ctx.beginPath(); ctx.moveTo(px2, groundY - 4); ctx.lineTo(px2, groundY + 8); ctx.stroke();
+    }
+    return topY;
+  }
 
   /* ---------------- tło ---------------- */
   function drawBackground(now) {
@@ -1688,6 +2229,8 @@
         ctx.fillRect(wx, wy, 5, 7);
       }
     }
+
+    drawTribune(now);
 
     // arena / ziemia
     var gg = ctx.createLinearGradient(0, groundY, 0, H);
@@ -1958,7 +2501,7 @@
       f.recoilV += (-f.recoil * 90 - f.recoilV * 11) * dtG;
       f.recoil += f.recoilV * dtG;
       f.hop = Math.max(0, f.hop - dtG * 3.4);
-      f.x = fighterX(f, animNow);
+      f.x = clamp(fighterX(f, animNow), portrait ? 86 : 130, W - (portrait ? 86 : 130));
       f.y = fighterY(f, animNow);
       if (mode === "finale" && f === F27) f.y -= Math.abs(Math.sin(animNow / 190)) * 34 * scale;
     }
@@ -1978,7 +2521,8 @@
           nextActionAt = now + (frenzy ? rnd(30, 140) : rnd(70, 300)) * (1 - bruise * 0.25);
         }
       } else if (mode === "fight" && now >= nextActionAt) {
-        startAction(now);
+        if (!firstMoveDone) { firstMoveDone = true; exciteCats(0.9); startAction(now, F27, "combo"); }
+        else startAction(now);
       }
       // przypadkowe fajerwerki w tle, gęściej pod koniec
       var bgChance = remainingMs < 60000 ? 0.016 : remainingMs < 600000 ? 0.006 : 0.0022;
@@ -1998,6 +2542,8 @@
       if (finaleCrackerTimer <= 0) { finaleCrackerTimer = rnd(0.35, 0.9); spawnCracker(); }
     }
     if (comboCount && now > comboExpire) breakCombo();
+    updateWeapons(now, dtG);
+    catExcite = Math.max(mode === "finale" ? 0.85 : 0.22, catExcite - dt * 0.5);
     // smugi ruchu i afterimage'y przy szybkich technikach
     if (action && mode === "fight") {
       var ap2 = clamp((animNow - action.t0) / action.dur, 0, 1);
@@ -2061,6 +2607,7 @@
       ctx.fillText(gh.label, gh.x, gh.y);
       ctx.restore();
     }
+    drawDroppedWeapons(animNow);
     drawFighter(F26, animNow);
     drawFighter(F27, animNow);
     drawSpeedLines(now);
@@ -2078,7 +2625,7 @@
   remainingMs = TARGET - Date.now();
   bruise = clamp(1 - hp26FromTime() / 100, 0.16, 1);
   hp26Shown = hp26FromTime();
-  nextActionAt = performance.now() + 350;
+  nextActionAt = performance.now() + 180;
   ghost26 = hp26Shown;
   if (remainingMs > 0) setTimeout(function () { if (mode === "fight") announce("FIGHT!"); }, 650);
   if (remainingMs <= 0) {
